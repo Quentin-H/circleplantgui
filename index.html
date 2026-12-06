@@ -287,15 +287,15 @@
           <input type="number" id="reag" min="0" step="any" inputmode="decimal" value="50">
         </div>
         <div id="synthwrap">
-          <label class="field" for="synth">In-house gene synthesis (£)</label>
-          <input type="number" id="synth" min="0" step="any" inputmode="decimal" value="200">
+          <label class="field" for="synth">Synthesis cost per bp (£)</label>
+          <input type="number" id="synth" min="0" step="any" inputmode="decimal" placeholder="e.g. 0.10">
         </div>
         <div id="cbpwrap">
           <label class="field" for="cbp">Gene length (bp)</label>
           <input type="text" id="cbp" inputmode="numeric" placeholder="e.g. 1,739" maxlength="9" autocomplete="off">
         </div>
       </div>
-      <p class="calc-note">Typical days it takes your lab to make this construct, the approximate annual salary of the person doing the cloning, and your reagent and gene synthesis costs (defaults are pre-filled; edit them to match your lab). For increase expression, our price is £150 + £0.08 per bp, so we also need your gene's length.</p>
+      <p class="calc-note">Typical days it takes your lab to make this construct, the approximate annual salary of the person doing the cloning, and and your reagent cost (default pre-filled; edit it to match your lab). For increase expression, we also need your gene's length and your synthesis cost per bp, and our own price is £150 + £0.08 per bp.</p>
       <div class="row">
         <button class="btn ghost" id="cback">Back</button>
         <button class="btn primary" id="ccalc">Calculate savings</button>
@@ -487,11 +487,12 @@
     const days = parseFloat($("days").value), sal = parseFloat($("sal").value);
     const reagents = parseFloat($("reag").value);
     const needSynth = cmode==="over";
-    const synth = needSynth ? parseFloat($("synth").value) : 0;
+    const synthRate = needSynth ? parseFloat($("synth").value) : 0;
     let first = null;
     const cbpN = needSynth ? parseNum($("cbp").value) : 0;
+    const synth = needSynth ? synthRate * cbpN : 0;
     const checks = [["days",days],["sal",sal],["reag",reagents]];
-    if(needSynth){ checks.push(["synth",synth]); checks.push(["cbp", cbpN>0 ? cbpN : NaN]); }
+    if(needSynth){ checks.push(["synth",synthRate]); checks.push(["cbp", cbpN>0 ? cbpN : NaN]); }
     checks.forEach(([id,v])=>{
       if(!(v>=0)){ if(!first) first=id; const el=$(id); el.style.borderColor="#ff7ab8"; setTimeout(()=>el.style.borderColor="",900); }
     });
@@ -503,7 +504,7 @@
     const saved = inhouse - ours;
 
     $("csub").textContent = LABELS[cmode]+" construct · "+days+(days===1?" day":" days")+" at "+money0(sal)+" per year"+(needSynth?" · "+fmtInt(cbpN)+" bp":"")+".";
-    $("cbreak").textContent = "Labour "+money(labour)+" + reagents "+money(reagents)+(needSynth?" + synthesis "+money(synth):"");
+    $("cbreak").textContent = "Labour "+money(labour)+" + reagents "+money(reagents)+(needSynth?" + synthesis "+money(synth)+" ("+money(synthRate)+" × "+fmtInt(cbpN)+" bp)":"");
     $("cours").textContent = needSynth
       ? "£"+OVER_BASE+" base + "+money(OVER_PER_BP*cbpN)+" synthesis (£"+OVER_PER_BP.toFixed(2)+" × "+fmtInt(cbpN)+" bp)"
       : "Flat price for "+LABELS[cmode].toLowerCase();
