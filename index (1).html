@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plant Circle — DNA Construct Designer</title>
+<style>
+  :root{
+    --text:#f4f6fb; --muted:rgba(235,240,255,.62);
+    --glass:rgba(255,255,255,.09); --glass-b:rgba(255,255,255,.22);
+    --accent:#7dffb2; --accent2:#5ac8fa;
+    --kan:#ff9f6b; --prom:#5ac8fa; --gene:#7dffb2; --term:#c4a3ff; --cas:#ffd66b; --guide:#ff7ab8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,sans-serif;
+    color:var(--text);
+    background:#0a0e17;
+    display:flex;align-items:center;justify-content:center;
+    padding:32px 16px; overflow-x:hidden; -webkit-font-smoothing:antialiased;
+  }
+  /* animated ambient background */
+  .bg{position:fixed;inset:0;z-index:0;overflow:hidden}
+  .orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55;animation:float 18s ease-in-out infinite}
+  .o1{width:520px;height:520px;background:#1fa971;top:-120px;left:-100px}
+  .o2{width:480px;height:480px;background:#2d6cdf;bottom:-140px;right:-80px;animation-delay:-6s}
+  .o3{width:360px;height:360px;background:#8a4fff;top:40%;left:55%;animation-delay:-11s;opacity:.35}
+  @keyframes float{50%{transform:translate(40px,-30px) scale(1.08)}}
+
+  .shell{position:relative;z-index:1;width:100%;max-width:760px}
+  .brand{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:22px;font-weight:600;letter-spacing:.02em;color:var(--muted)}
+  .brand svg{width:26px;height:26px}
+
+  .card{
+    position:relative;
+    background:linear-gradient(155deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 45%,rgba(255,255,255,.09));
+    border:1px solid var(--glass-b);
+    border-radius:34px;
+    padding:38px;
+    backdrop-filter:blur(32px) saturate(180%);
+    -webkit-backdrop-filter:blur(32px) saturate(180%);
+    box-shadow:0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.06);
+    overflow:hidden;
+  }
+  .card::before{ /* metallic sheen */
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.10) 48%,transparent 62%);
+  }
+  .progress{display:flex;gap:8px;justify-content:center;margin-bottom:28px}
+  .dot{height:6px;width:26px;border-radius:6px;background:rgba(255,255,255,.18);transition:.4s}
+  .dot.on{background:linear-gradient(90deg,var(--accent),var(--accent2));width:44px}
+
+  .step{display:none;animation:in .5s cubic-bezier(.2,.8,.2,1)}
+  .step.active{display:block}
+  @keyframes in{from{opacity:0;transform:translateY(14px) scale(.985)}}
+
+  h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.1;margin-bottom:10px}
+  h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  p.sub{color:var(--muted);font-size:17px;margin-bottom:28px;line-height:1.45}
+
+  .options{display:grid;gap:14px}
+  .opt{
+    all:unset;cursor:pointer;display:flex;align-items:center;gap:18px;
+    padding:20px 22px;border-radius:24px;
+    background:var(--glass);border:1px solid var(--glass-b);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
+    transition:transform .25s,background .25s,border-color .25s,box-shadow .25s;
+  }
+  .opt:hover{transform:translateY(-2px);background:rgba(255,255,255,.15)}
+  .opt:active{transform:scale(.98)}
+  .opt:focus-visible{outline:2px solid var(--accent2);outline-offset:3px}
+  .opt .ico{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;
+    background:linear-gradient(145deg,rgba(255,255,255,.35),rgba(255,255,255,.07));
+    border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+  .opt .ico svg{width:26px;height:26px}
+  .opt b{display:block;font-size:18px;font-weight:600;margin-bottom:2px}
+  .opt small{color:var(--muted);font-size:14px}
+  .opt .price{margin-left:auto;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+
+  label.field{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+  input[type=text]{
+    width:100%;font:inherit;font-size:24px;font-weight:600;color:var(--text);
+    padding:18px 22px;border-radius:22px;
+    background:rgba(0,0,0,.25);border:1px solid var(--glass-b);
+    box-shadow:inset 0 2px 8px rgba(0,0,0,.35);outline:none;transition:.25s;
+    letter-spacing:.02em;
+  }
+  input[type=text]:focus{border-color:var(--accent2);box-shadow:inset 0 2px 8px rgba(0,0,0,.35),0 0 0 4px rgba(90,200,250,.2)}
+  .hint{color:var(--muted);font-size:14px;margin-top:12px}
+  .hint button{all:unset;cursor:pointer;color:var(--accent2);text-decoration:underline}
+
+  .row{display:flex;gap:12px;margin-top:28px;align-items:center}
+  .btn{
+    all:unset;cursor:pointer;text-align:center;
+    padding:16px 28px;border-radius:999px;font-weight:600;font-size:17px;
+    transition:transform .2s,filter .2s,opacity .2s;
+  }
+  .btn:active{transform:scale(.96)}
+  .btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  .btn.primary{
+    color:#05261a;flex:1;
+    background:linear-gradient(180deg,#b9ffd7,var(--accent) 55%,#41d98a);
+    box-shadow:0 10px 30px rgba(65,217,138,.35),inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.primary:disabled,.btn.primary[aria-disabled=true]{opacity:.4;pointer-events:none}
+  .btn.ghost{background:var(--glass);border:1px solid var(--glass-b);color:var(--text)}
+  .btn.ghost:hover{background:rgba(255,255,255,.16)}
+
+  /* results */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+  .chip{padding:7px 14px;border-radius:999px;font-size:13px;font-weight:600;background:var(--glass);border:1px solid var(--glass-b)}
+  .chip em{font-style:normal;color:var(--accent)}
+
+  .vector{
+    border-radius:26px;padding:22px 18px 16px;
+    background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.18));
+    border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+  }
+  .vector h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600;margin-bottom:14px}
+  .linear{display:flex;align-items:stretch;gap:5px;flex-wrap:nowrap}
+  .seg{
+    flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    padding:14px 6px;border-radius:14px;text-align:center;
+    color:#0b0f19;font-weight:700;font-size:13px;line-height:1.2;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 6px rgba(0,0,0,.18),0 6px 16px rgba(0,0,0,.3);
+    animation:pop .55s cubic-bezier(.2,.9,.3,1.2) backwards;
+  }
+  .seg small{font-weight:500;font-size:10.5px;opacity:.7;text-transform:uppercase;letter-spacing:.06em}
+  .seg .nm{word-break:break-word;overflow-wrap:anywhere}
+  .seg.w2{flex-grow:1.5}
+  .seg.kan{background:linear-gradient(180deg,#ffc9a8,var(--kan))}
+  .seg.prom{background:linear-gradient(180deg,#a8e3ff,var(--prom))}
+  .seg.gene{background:linear-gradient(180deg,#c4ffe0,var(--gene))}
+  .seg.term{background:linear-gradient(180deg,#e2d1ff,var(--term))}
+  .seg.cas{background:linear-gradient(180deg,#ffeaa8,var(--cas))}
+  .seg.guide{background:linear-gradient(180deg,#ffc2de,var(--guide))}
+  .border{flex:none;width:30px;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--muted);
+    background:repeating-linear-gradient(135deg,rgba(255,255,255,.12) 0 6px,rgba(255,255,255,.04) 6px 12px);border:1px solid var(--glass-b)}
+  @keyframes pop{from{opacity:0;transform:scale(.6) translateY(10px)}}
+  .linear .seg:nth-child(3){animation-delay:.08s}.linear .seg:nth-child(4){animation-delay:.16s}
+  .linear .seg:nth-child(5){animation-delay:.24s}.linear .seg:nth-child(6){animation-delay:.32s}
+
+  .plasmid{display:flex;justify-content:center;margin-top:18px}
+  .plasmid svg{width:min(300px,80%);height:auto;overflow:visible}
+
+  .buyrow{
+    margin-top:22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+    padding:18px 20px;border-radius:26px;background:var(--glass);border:1px solid var(--glass-b);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .buyrow .cost{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .buyrow .amt{font-size:34px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .buyrow .btn{margin-left:auto;flex:none}
+  .restart{display:block;margin:18px auto 0;color:var(--muted);cursor:pointer;font-size:14px;background:none;border:none;font-family:inherit}
+  .restart:hover{color:var(--text)}
+
+  /* modal */
+  .modal{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,14,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .modal.show{display:flex;animation:fade .3s}
+  @keyframes fade{from{opacity:0}}
+  .sheet{max-width:420px;width:100%;text-align:center;padding:34px 30px;border-radius:30px;
+    background:linear-gradient(155deg,rgba(255,255,255,.22),rgba(255,255,255,.08));
+    border:1px solid var(--glass-b);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);
+    box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.5);animation:in .4s}
+  .sheet .check{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#b9ffd7,#41d98a);color:#05261a}
+  .sheet h2{font-size:24px;margin-bottom:8px}
+  .sheet p{color:var(--muted);line-height:1.45;margin-bottom:22px;font-size:15px}
+  .sheet .btn{display:block}
+
+  .foot{text-align:center;color:rgba(235,240,255,.35);font-size:12px;margin-top:20px}
+
+  @media (max-width:560px){
+    .card{padding:26px 20px;border-radius:28px}
+    .linear{flex-wrap:wrap}
+    .seg{flex:1 1 40%}
+    .border{width:100%;height:24px}
+    .buyrow .btn{width:100%;margin-left:0}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bg"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
+
+<main class="shell">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7dffb2"/><stop offset="1" stop-color="#5ac8fa"/></linearGradient></defs><circle cx="16" cy="16" r="12" stroke="url(#lg)" stroke-width="3" stroke-dasharray="52 12" stroke-linecap="round"/><path d="M16 22v-8m0 0c0-3 2-5 5-5 0 3-2 5-5 5zm0 2c0-2-1.5-3.5-4-3.5 0 2 1.5 3.5 4 3.5z" stroke="url(#lg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    PLANT CIRCLE
+  </div>
+
+  <section class="card" aria-live="polite">
+    <div class="progress" aria-hidden="true"><div class="dot on"></div><div class="dot"></div><div class="dot"></div></div>
+
+    <!-- STEP 1 -->
+    <div class="step active" id="s1">
+      <h1>Welcome to <span>Plant Circle</span>!</h1>
+      <p class="sub">What are you hoping to do with your genetic experiment?</p>
+      <div class="options" role="group" aria-label="Experiment type">
+        <button class="opt" data-mode="over">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#7dffb2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l6-6 4 4 6-8"/><path d="M15 8h5v5"/></svg></div>
+          <div><b>Increase expression</b><small>Overexpress your gene</small></div><span class="price">$275</span>
+        </button>
+        <button class="opt" data-mode="kd">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#5ac8fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l6 6 4-4 6 8"/><path d="M15 17h5v-5"/></svg></div>
+          <div><b>Knockdown expression</b><small>Silence with an artificial miRNA</small></div><span class="price">$180</span>
+        </button>
+        <button class="opt" data-mode="ko">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd66b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 8l12 9M8 16l12-9"/></svg></div>
+          <div><b>CRISPR knockout</b><small>Cas9 + guide RNA</small></div><span class="price">$150</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step" id="s2">
+      <h1>Which <span>gene</span>?</h1>
+      <p class="sub">Enter the name of your gene of interest.</p>
+      <label class="field" for="gene">Gene name</label>
+      <input type="text" id="gene" placeholder="e.g. HY5" maxlength="24" autocomplete="off" spellcheck="false">
+      <p class="hint">Not sure? Try <button type="button" id="ex">HY5</button> (ELONGATED HYPOCOTYL 5).</p>
+      <div class="row">
+        <button class="btn ghost" id="back">Back</button>
+        <button class="btn primary" id="design">Design my construct</button>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step" id="s3">
+      <h1>Your <span>construct</span></h1>
+      <p class="sub" id="summary"></p>
+      <div class="vector">
+        <h3>T-DNA cassette</h3>
+        <div class="linear" id="linear"></div>
+        <div class="plasmid" id="plasmid"></div>
+      </div>
+      <div class="buyrow">
+        <div><div class="cost">Total</div><div class="amt" id="amt"></div></div>
+        <button class="btn primary" id="order">Order DNA construct</button>
+      </div>
+      <button class="restart" id="restart">↺ Start over</button>
+    </div>
+  </section>
+  <div class="foot">Proof of concept · no orders are actually placed</div>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="sheet">
+    <div class="check"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+    <h2 id="mt">Order received (demo)</h2>
+    <p id="mp"></p>
+    <button class="btn primary" id="close">Done</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const PRICES = {over:275, kd:180, ko:150};
+  const LABELS = {over:"Increase expression", kd:"Knockdown expression", ko:"CRISPR knockout"};
+  const COLORS = {kan:"#ff9f6b", prom:"#5ac8fa", gene:"#7dffb2", term:"#c4a3ff", cas:"#ffd66b", guide:"#ff7ab8"};
+  const $ = id => document.getElementById(id);
+  const steps = [$("s1"),$("s2"),$("s3")];
+  const dots = document.querySelectorAll(".dot");
+  let mode = null, gene = "";
+
+  function esc(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+  function show(i){
+    steps.forEach((s,n)=>s.classList.toggle("active",n===i));
+    dots.forEach((d,n)=>d.classList.toggle("on",n===i));
+    if(i===1) setTimeout(()=>$("gene").focus(),50);
+  }
+
+  document.querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.mode;show(1)}));
+  $("back").onclick = ()=>show(0);
+  $("ex").onclick = ()=>{$("gene").value="HY5";$("gene").focus()};
+  $("gene").addEventListener("keydown",e=>{if(e.key==="Enter")$("design").click()});
+  $("restart").onclick = ()=>{mode=null;$("gene").value="";show(0)};
+
+  // parts for each mode: [class, type label, name, relative width]
+  function parts(){
+    const g = gene;
+    if(mode==="over") return [["prom","Promoter","35S"],["gene","Gene",g],["term","Terminator","tNOS"]];
+    if(mode==="kd")   return [["prom","Promoter","35S"],["gene","Silencing","amiRNA*"+g],["term","Terminator","tNOS"]];
+    return [["cas","Nuclease","Cas9"],["prom","Promoter","U6"],["guide","Guide RNA",g+" guideRNA"]];
+  }
+
+  function seg(cls,type,name){
+    return '<div class="seg '+cls+'"><small>'+type+'</small><span class="nm">'+esc(name)+'</span></div>';
+  }
+
+  function plasmid(list){
+    // circular map: kan arc + 3 element arcs + backbone
+    const cx=150, cy=150, r=108, sw=26;
+    const spans=[["kan",70]].concat(list.map(p=>[p[0],p[0]==="gene"||p[0]==="guide"?72:52]));
+    const total=spans.reduce((a,s)=>a+s[1],0), gap=5;
+    let a=-90+20, out="";
+    function pt(deg){const t=deg*Math.PI/180;return [cx+r*Math.cos(t),cy+r*Math.sin(t)]}
+    out+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="4"/>';
+    spans.forEach(s=>{
+      const s0=a+gap/2, s1=a+s[1]-gap/2, p0=pt(s0), p1=pt(s1);
+      const large=(s1-s0)>180?1:0;
+      out+='<path d="M'+p0[0].toFixed(2)+' '+p0[1].toFixed(2)+' A'+r+' '+r+' 0 '+large+' 1 '+p1[0].toFixed(2)+' '+p1[1].toFixed(2)+'" fill="none" stroke="'+COLORS[s[0]]+'" stroke-width="'+sw+'" stroke-linecap="round"/>';
+      a+=s[1];
+    });
+    out+='<text x="150" y="146" text-anchor="middle" fill="#f4f6fb" font-size="15" font-weight="700" font-family="-apple-system,Inter,sans-serif">pPC binary</text>';
+    out+='<text x="150" y="166" text-anchor="middle" fill="rgba(235,240,255,.6)" font-size="12" font-family="-apple-system,Inter,sans-serif">'+esc("plant vector")+'</text>';
+    return '<svg viewBox="0 0 300 300" role="img" aria-label="Circular plasmid map">'+out+'</svg>';
+  }
+
+  $("design").onclick = ()=>{
+    const v = $("gene").value.trim();
+    if(!v){ $("gene").focus(); $("gene").style.borderColor="#ff7ab8"; setTimeout(()=>$("gene").style.borderColor="",900); return; }
+    gene = v;
+    const list = parts();
+    let html = '<div class="border">LB</div>' + seg("kan","Selection marker","Kanamycin resistance");
+    list.forEach(p=>{html+=seg(p[0],p[1],p[2])});
+    html += '<div class="border">RB</div>';
+    $("linear").innerHTML = html;
+    $("plasmid").innerHTML = plasmid(list);
+    $("summary").innerHTML = LABELS[mode]+' for <b>'+esc(gene)+'</b>.';
+    $("amt").textContent = "$"+PRICES[mode];
+    show(2);
+  };
+
+  $("order").onclick = ()=>{
+    $("mp").textContent = LABELS[mode]+" construct for "+gene+" · $"+PRICES[mode]+". This is a proof of concept, so nothing was charged or ordered.";
+    $("modal").classList.add("show");
+    $("close").focus();
+  };
+  $("close").onclick = ()=>$("modal").classList.remove("show");
+  $("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.remove("show")});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")$("modal").classList.remove("show")});
+})();
+</script>
+</body>
+</html>
