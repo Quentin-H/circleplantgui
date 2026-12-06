@@ -76,7 +76,7 @@
   .opt .ico svg{width:26px;height:26px}
   .opt b{display:block;font-size:18px;font-weight:600;margin-bottom:2px}
   .opt small{color:var(--muted);font-size:14px}
-  .opt .price{margin-left:auto;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+  .opt .price{text-align:right;margin-left:auto;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
 
   label.field{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
   input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -210,6 +210,8 @@
     filter:drop-shadow(0 4px 18px rgba(125,255,178,.3))}
   .pctbig.neg{background:none;color:var(--muted);filter:none;font-size:17px;font-weight:600}
   .progress.hide{display:none}
+  .fields.one{grid-template-columns:1fr}
+  .buyrow .cost small{display:block;text-transform:none;letter-spacing:0;font-size:12.5px;margin-top:3px}
   .foot{text-align:center;color:rgba(235,240,255,.35);font-size:12px;margin-top:20px}
 
   @media (max-width:560px){
@@ -244,7 +246,7 @@
       <div class="options" role="group" aria-label="Experiment type">
         <button class="opt" data-mode="over">
           <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#7dffb2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l6-6 4 4 6-8"/><path d="M15 8h5v5"/></svg></div>
-          <div><b>Increase expression</b><small>Overexpress your gene</small></div><span class="price">£275</span>
+          <div><b>Increase expression</b><small>Overexpress your gene</small></div><span class="price">£150 + synthesis</span>
         </button>
         <button class="opt" data-mode="kd">
           <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#5ac8fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l6 6 4-4 6 8"/><path d="M15 17h5v-5"/></svg></div>
@@ -274,7 +276,7 @@
       <div class="fields">
         <div>
           <label class="field" for="days">Days to make it</label>
-          <input type="number" id="days" min="0" step="any" inputmode="decimal" placeholder="e.g. 3">
+          <input type="number" id="days" min="0" step="any" inputmode="decimal" placeholder="e.g. 3.5">
         </div>
         <div>
           <label class="field" for="sal">Salary per year (£)</label>
@@ -285,11 +287,15 @@
           <input type="number" id="reag" min="0" step="any" inputmode="decimal" value="50">
         </div>
         <div id="synthwrap">
-          <label class="field" for="synth">Gene synthesis cost (£)</label>
+          <label class="field" for="synth">In-house gene synthesis (£)</label>
           <input type="number" id="synth" min="0" step="any" inputmode="decimal" value="200">
         </div>
+        <div id="cbpwrap">
+          <label class="field" for="cbp">Gene length (bp)</label>
+          <input type="text" id="cbp" inputmode="numeric" placeholder="e.g. 1,739" maxlength="9" autocomplete="off">
+        </div>
       </div>
-      <p class="calc-note">Typical days it takes your lab to make this construct, the approximate annual salary of the person doing the cloning, and your reagent and gene synthesis costs (defaults are pre-filled; edit them to match your lab).</p>
+      <p class="calc-note">Typical days it takes your lab to make this construct, the approximate annual salary of the person doing the cloning, and your reagent and gene synthesis costs (defaults are pre-filled; edit them to match your lab). For increase expression, our price is £150 + £0.08 per bp, so we also need your gene's length.</p>
       <div class="row">
         <button class="btn ghost" id="cback">Back</button>
         <button class="btn primary" id="ccalc">Calculate savings</button>
@@ -318,8 +324,16 @@
     <div class="step" id="s2">
       <h1>Which <span>gene</span>?</h1>
       <p class="sub">Enter the name of your gene of interest.</p>
-      <label class="field" for="gene">Gene name</label>
-      <input type="text" id="gene" placeholder="e.g. HY5" maxlength="24" autocomplete="off" spellcheck="false">
+      <div class="fields" id="s2fields" style="margin-top:0">
+        <div>
+          <label class="field" for="gene">Gene name</label>
+          <input type="text" id="gene" placeholder="e.g. HY5" maxlength="24" autocomplete="off" spellcheck="false">
+        </div>
+        <div id="bpwrap">
+          <label class="field" for="bp">Gene length (bp)</label>
+          <input type="text" id="bp" inputmode="numeric" placeholder="e.g. 1,739" maxlength="9" autocomplete="off">
+        </div>
+      </div>
       <p class="hint">Not sure? Try <button type="button" id="ex">HY5</button> (ELONGATED HYPOCOTYL 5).</p>
       <div class="row">
         <button class="btn ghost" id="back">Back</button>
@@ -337,7 +351,7 @@
         <div class="plasmid" id="plasmid"></div>
       </div>
       <div class="buyrow">
-        <div><div class="cost">Total</div><div class="amt" id="amt"></div></div>
+        <div><div class="cost">Total<small id="costnote"></small></div><div class="amt" id="amt"></div></div>
         <button class="btn primary" id="order">Order DNA construct</button>
       </div>
       <button class="restart" id="restart">↺ Start over</button>
@@ -357,14 +371,19 @@
 
 <script>
 (function(){
-  const PRICES = {over:275, kd:180, ko:150};
+  const PRICES = {over:null, kd:180, ko:150};
+  const OVER_BASE = 150, OVER_PER_BP = 0.08, HY5_BP = 1739;
+  const price = (m, n) => m==="over" ? OVER_BASE + OVER_PER_BP*n : PRICES[m];
+  const parseNum = s => parseFloat(String(s).replace(/,/g,""));
+  const fmtInt = n => Math.round(n).toLocaleString("en-GB");
   const LABELS = {over:"Increase expression", kd:"Knockdown expression", ko:"CRISPR knockout"};
   const COLORS = {kan:"#ff9f6b", prom:"#5ac8fa", gene:"#7dffb2", term:"#c4a3ff", cas:"#ffd66b", guide:"#ff7ab8"};
   const $ = id => document.getElementById(id);
   const steps = [$("s1"),$("s2"),$("s3"),$("s4"),$("s5")];
   const dots = document.querySelectorAll(".dot");
-  let mode = null, gene = "", cmode = "over";
-  const money = n => "£"+Math.round(n).toLocaleString("en-GB");
+  let mode = null, gene = "", cmode = "over", bp = 0, bpAuto = false;
+  const money = n => "£"+n.toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const money0 = n => "£"+Math.round(n).toLocaleString("en-GB");
 
   function esc(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
@@ -373,14 +392,30 @@
     dots.forEach((d,n)=>d.classList.toggle("on",n===i));
     document.querySelector(".progress").classList.toggle("hide",i>2);
     if(i===3) setTimeout(()=>$("days").focus(),50);
-    if(i===1) setTimeout(()=>$("gene").focus(),50);
+    if(i===1){
+      const over = mode==="over";
+      $("bpwrap").style.display = over ? "" : "none";
+      $("s2fields").classList.toggle("one", !over);
+      setTimeout(()=>$("gene").focus(),50);
+    }
   }
+
+  // gene length box: HY5 autofills 1,739; typing in the box takes over
+  function syncBp(){
+    const isHY5 = $("gene").value.trim().toUpperCase()==="HY5";
+    if(isHY5 && (!$("bp").value.trim() || bpAuto)){ $("bp").value = fmtInt(HY5_BP); bpAuto = true; }
+    else if(!isHY5 && bpAuto){ $("bp").value = ""; bpAuto = false; }
+  }
+  $("gene").addEventListener("input", syncBp);
+  $("bp").addEventListener("input", ()=>{ bpAuto = false; });
+  $("bp").addEventListener("blur", ()=>{ const n=parseNum($("bp").value); if(n>0) $("bp").value = fmtInt(n); });
+  $("cbp").addEventListener("blur", ()=>{ const n=parseNum($("cbp").value); if(n>0) $("cbp").value = fmtInt(n); });
 
   document.querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.mode;show(1)}));
   $("back").onclick = ()=>show(0);
-  $("ex").onclick = ()=>{$("gene").value="HY5";$("gene").focus()};
-  $("gene").addEventListener("keydown",e=>{if(e.key==="Enter")$("design").click()});
-  $("restart").onclick = ()=>{mode=null;$("gene").value="";show(0)};
+  $("ex").onclick = ()=>{$("gene").value="HY5";syncBp();$("gene").focus()};
+  ["gene","bp"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")$("design").click()}));
+  $("restart").onclick = ()=>{mode=null;$("gene").value="";$("bp").value="";bpAuto=false;show(0)};
 
   // parts for each mode: [class, type label, name, relative width]
   function parts(){
@@ -416,6 +451,11 @@
   $("design").onclick = ()=>{
     const v = $("gene").value.trim();
     if(!v){ $("gene").focus(); $("gene").style.borderColor="#ff7ab8"; setTimeout(()=>$("gene").style.borderColor="",900); return; }
+    if(mode==="over"){
+      const n = parseNum($("bp").value);
+      if(!(n>0)){ $("bp").focus(); $("bp").style.borderColor="#ff7ab8"; setTimeout(()=>$("bp").style.borderColor="",900); return; }
+      bp = n;
+    }
     gene = v;
     const list = parts();
     let html = '<div class="border">LB</div>' + seg("kan","Selection marker","Kanamycin resistance");
@@ -423,8 +463,11 @@
     html += '<div class="border">RB</div>';
     $("linear").innerHTML = html;
     $("plasmid").innerHTML = plasmid(list);
-    $("summary").innerHTML = LABELS[mode]+' for <b>'+esc(gene)+'</b>.';
-    $("amt").textContent = "£"+PRICES[mode];
+    $("summary").innerHTML = LABELS[mode]+' for <b>'+esc(gene)+'</b>'+(mode==="over"?' ('+fmtInt(bp)+' bp)':'')+'.';
+    $("amt").textContent = money(price(mode,bp));
+    $("costnote").textContent = mode==="over"
+      ? "£"+OVER_BASE+" base + "+money(OVER_PER_BP*bp)+" synthesis (£"+OVER_PER_BP.toFixed(2)+" × "+fmtInt(bp)+" bp)"
+      : "";
     show(2);
   };
 
@@ -436,8 +479,9 @@
     cmode = b.dataset.mode;
     document.querySelectorAll("#cmode button").forEach(x=>x.classList.toggle("on",x===b));
     $("synthwrap").style.display = cmode==="over" ? "" : "none";
+    $("cbpwrap").style.display = cmode==="over" ? "" : "none";
   }));
-  ["days","sal","reag","synth"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")$("ccalc").click()}));
+  ["days","sal","reag","synth","cbp"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")$("ccalc").click()}));
 
   $("ccalc").onclick = ()=>{
     const days = parseFloat($("days").value), sal = parseFloat($("sal").value);
@@ -445,8 +489,9 @@
     const needSynth = cmode==="over";
     const synth = needSynth ? parseFloat($("synth").value) : 0;
     let first = null;
+    const cbpN = needSynth ? parseNum($("cbp").value) : 0;
     const checks = [["days",days],["sal",sal],["reag",reagents]];
-    if(needSynth) checks.push(["synth",synth]);
+    if(needSynth){ checks.push(["synth",synth]); checks.push(["cbp", cbpN>0 ? cbpN : NaN]); }
     checks.forEach(([id,v])=>{
       if(!(v>=0)){ if(!first) first=id; const el=$(id); el.style.borderColor="#ff7ab8"; setTimeout(()=>el.style.borderColor="",900); }
     });
@@ -454,12 +499,14 @@
 
     const labour = days * sal / 365;
     const inhouse = labour + reagents + synth;
-    const ours = PRICES[cmode];
+    const ours = price(cmode, cbpN);
     const saved = inhouse - ours;
 
-    $("csub").textContent = LABELS[cmode]+" construct · "+days+(days===1?" day":" days")+" at "+money(sal)+" per year.";
+    $("csub").textContent = LABELS[cmode]+" construct · "+days+(days===1?" day":" days")+" at "+money0(sal)+" per year"+(needSynth?" · "+fmtInt(cbpN)+" bp":"")+".";
     $("cbreak").textContent = "Labour "+money(labour)+" + reagents "+money(reagents)+(needSynth?" + synthesis "+money(synth):"");
-    $("cours").textContent = "Flat price for "+LABELS[cmode].toLowerCase();
+    $("cours").textContent = needSynth
+      ? "£"+OVER_BASE+" base + "+money(OVER_PER_BP*cbpN)+" synthesis (£"+OVER_PER_BP.toFixed(2)+" × "+fmtInt(cbpN)+" bp)"
+      : "Flat price for "+LABELS[cmode].toLowerCase();
     $("vin").textContent = money(inhouse);
     $("vour").textContent = money(ours);
 
@@ -486,7 +533,7 @@
   $("cgo").onclick = ()=>{ mode = null; show(0); };
 
   $("order").onclick = ()=>{
-    $("mp").textContent = LABELS[mode]+" construct for "+gene+" · £"+PRICES[mode]+". This is a proof of concept, so nothing was charged or ordered.";
+    $("mp").textContent = LABELS[mode]+" construct for "+gene+" · "+money(price(mode,bp))+". This is a proof of concept, so nothing was charged or ordered.";
     $("modal").classList.add("show");
     $("close").focus();
   };
